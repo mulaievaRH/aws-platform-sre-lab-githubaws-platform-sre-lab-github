@@ -1,0 +1,30 @@
+# "App of Apps" pattern: this ONE Application tells ArgoCD to watch this
+# very folder (kubernetes/argocd/apps/) and treat every other .yaml file in
+# it as an Application to also manage. You apply this once, by hand:
+#
+#   kubectl apply -f root-app.yaml
+#
+# ...and from then on, adding a new file to this folder + committing it is
+# enough to deploy something new. No more manual kubectl apply.
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-app
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/YOUR-USERNAME/aws-platform-sre-lab.git   # <- your fork
+    targetRevision: main
+    path: kubernetes/argocd/apps
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true      # remove resources from the cluster if removed from git
+      selfHeal: true    # if someone manually kubectl-edits something, revert it
+    syncOptions:
+      - CreateNamespace=true

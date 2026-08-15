@@ -1,0 +1,58 @@
+# Values for the kube-prometheus-stack Helm chart.
+# This one chart bundles: Prometheus server, Alertmanager, node-exporter
+# (metrics from every node's OS), kube-state-metrics (metrics ABOUT
+# Kubernetes objects like deployments/pods), and a bundled Grafana.
+
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+    # This is the key setting for "observability as code": Prometheus will
+    # automatically discover and scrape ANY ServiceMonitor in the cluster
+    # that has this label - see kubernetes/sample-app/servicemonitor.yaml
+    serviceMonitorSelectorNilUsesHelmValues: false
+
+alertmanager:
+  config:
+    route:
+      receiver: "null"     # placeholder - wire up Slack/PagerDuty/email here for real alerts
+      group_by: ["alertname", "namespace"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+    receivers:
+      - name: "null"
+
+# Example SLO-style alert rule: fires if error rate on the sample app
+# exceeds 1% over 5 minutes - this is what "defining an SLO" looks like
+# as actual code, not just a slide.
+additionalPrometheusRulesMap:
+  slo-rules:
+    groups:
+      - name: sample-app-slo
+        rules:
+          - alert: SampleAppHighErrorRate
+            expr: |
+              (
+                sum(rate(http_requests_total{app="sample-app",status=~"5.."}[5m]))
+                /
+                sum(rate(http_requests_total{app="sample-app"}[5m]))
+              ) > 0.01
+            for: 5m
+            labels:
+              severity: page
+            annotations:
+              summary: "sample-app error rate above 1% SLO threshold"
+              runbook_url: "https://github.com/YOUR-USERNAME/aws-platform-sre-lab/blob/main/docs/runbook.md"
+
+grafana:
+  enabled: true
+  adminPassword: "changeme-use-a-secret-in-real-life"
+  defaultDashboardsEnabled: true

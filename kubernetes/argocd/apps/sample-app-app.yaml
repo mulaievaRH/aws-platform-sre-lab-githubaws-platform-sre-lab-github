@@ -1,0 +1,22 @@
+# Deploys the plain-Kubernetes-manifest sample app (no Helm chart needed
+# for something this small - ArgoCD handles raw YAML directories fine).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sample-app
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/YOUR-USERNAME/aws-platform-sre-lab.git
+    targetRevision: main
+    path: kubernetes/sample-app
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sample-app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

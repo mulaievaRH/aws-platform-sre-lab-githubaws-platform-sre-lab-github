@@ -1,0 +1,20 @@
+# Helm values for installing ArgoCD itself.
+# Install with:
+#   helm repo add argo https://argoproj.github.io/argo-helm
+#   helm install argocd argo/argo-cd -n argocd --create-namespace -f values.yaml
+
+server:
+  # In a real setup you'd put this behind an ALB with TLS, not expose it
+  # directly. For a lab, port-forwarding to the ClusterIP service is enough:
+  #   kubectl port-forward svc/argocd-server -n argocd 8080:443
+  service:
+    type: ClusterIP
+
+configs:
+  params:
+    server.insecure: false   # keep TLS on even internally
+
+# This is the key idea behind ArgoCD: once installed, it doesn't need
+# `kubectl apply` from you anymore. It watches the `apps/` folder in THIS
+# git repo (see ../apps/root-app.yaml) and keeps the cluster in sync with
+# whatever's committed there.

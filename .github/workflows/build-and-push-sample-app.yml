@@ -1,0 +1,100 @@
+# Builds, smoke-tests, and pushes the sample-app container image.
+#
+# Only runs when something under kubernetes/sample-app/ actually changes -
+# no point rebuilding the image every time you touch a Terraform file.
+#
+# Uses GitHub Container Registry (ghcr.io), not Docker Hub - it's free,
+# tied to your GitHub account/repo directly, and needs zero extra sign-up.
+# Swap the `env` values below if you'd rather use Docker Hub.
+
+name: build-and-push-sample-app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "kubernetes/sample-app/**"
+  pull_request:
+    paths:
+      - "kubernetes/sample-app/**"
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}/sample-app
+
+jobs:
+  build-test-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # needed to push to ghcr.io
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Build the image, but don't push yet - load it locally so the next
+      # step can actually run and test the container before anyone relies on it.
+      - name: Build image (local, for testing)
+        uses: docker/build-push-action@v6
+        with:
+          context: kubernetes/sample-app
+          load: true
+          tags: sample-app:test
+
+      # This is the part most CI pipelines skip and shouldn't: actually run
+      # the container and hit its own health endpoint before pushing it
+      # anywhere. Cheap insurance against pushing a broken image.
+      - name: Smoke test - run container and hit /healthz
+        run: |
+          docker run -d --name smoke-test -p 8080:8080 sample-app:test
+          for i in {1..10}; do
+            if curl -sf http://localhost:8080/healthz; then
+              echo "Health check passed"
+              exit 0
+            fi
+            echo "Waiting for app to start... ($i/10)"
+            sleep 2
+          done
+          echo "Health check failed after 20s"
+          docker logs smoke-test
+          exit 1
+
+      - name: Stop test container
+        if: always()
+        run: docker rm -f smoke-test || true
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'   # only push on merge to main, not on every PR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # provided automatically, no setup needed
+
+      - name: Build and push (tagged with git SHA + latest)
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v6
+        with:
+          context: kubernetes/sample-app
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      # This is the step that actually closes the GitOps loop: once a new
+      # image is pushed, update the Deployment manifest to point at it and
+      # commit that change - THAT commit is what ArgoCD will notice and sync.
+      - name: Update deployment.yaml with new image tag
+        if: github.event_name == 'push'
+        run: |
+          sed -i "s|image: .*sample-app.*|image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}|" \
+            kubernetes/sample-app/deployment.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add kubernetes/sample-app/deployment.yaml
+          git diff --cached --quiet || git commit -m "ci: bump sample-app image to ${{ github.sha }}"
+          git push

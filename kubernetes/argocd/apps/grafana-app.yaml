@@ -1,0 +1,32 @@
+# Note: kube-prometheus-stack (above) actually bundles Grafana already.
+# This separate Application exists to show the pattern for a STANDALONE
+# Grafana deploy, in case you want Grafana pointed at multiple data sources
+# beyond just this cluster's Prometheus. For this lab, either approach
+# works - using the bundled one is simpler and is what most teams do.
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: grafana
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: grafana
+      targetRevision: "8.5.2"
+      helm:
+        valueFiles:
+          - $values/kubernetes/monitoring/grafana/values.yaml
+    - repoURL: https://github.com/YOUR-USERNAME/aws-platform-sre-lab.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,28 @@
+# Standalone Grafana values (see note in grafana-app.yaml - kube-prometheus-stack
+# already bundles Grafana, this is here to show the alternative pattern).
+
+adminPassword: "changeme-use-a-secret-in-real-life"
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-kube-prometheus-prometheus.monitoring.svc:9090
+        access: proxy
+        isDefault: true
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        orgId: 1
+        folder: ""
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+dashboardsConfigMaps:
+  default: "grafana-dashboards"   # references a ConfigMap built from dashboards/*.json

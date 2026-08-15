@@ -1,0 +1,22 @@
+# This is THE object that connects "an app with a /metrics endpoint" to
+# "Prometheus actually scraping it." Without this, Prometheus has no idea
+# sample-app exists, even though the app is happily exposing metrics.
+#
+# This is exactly the piece worth understanding deeply for Month 3 of the
+# learning plan - it's the most common thing people forget when they wonder
+# "why isn't my app showing up in Grafana."
+
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: sample-app
+  labels:
+    release: prometheus   # must match what kube-prometheus-stack expects
+spec:
+  selector:
+    matchLabels:
+      app: sample-app       # must match the Service's labels
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

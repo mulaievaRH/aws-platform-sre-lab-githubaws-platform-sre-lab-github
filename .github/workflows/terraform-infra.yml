@@ -1,0 +1,98 @@
+# Terragrunt plan on every PR that touches infra, apply (manually approved)
+# on merge to main. Same shape as ci-cd/.gitlab-ci.yml, translated to
+# GitHub Actions syntax and using OIDC instead of long-lived AWS keys
+# stored as GitHub secrets - this is the "roles are assumed, not permanent
+# credentials sitting somewhere" principle again, now for CI itself.
+
+name: terraform-infra
+
+on:
+  pull_request:
+    paths:
+      - "terraform/**"
+      - "terragrunt/**"
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - "terragrunt/**"
+
+env:
+  TG_VERSION: "0.67.0"
+  TF_VERSION: "1.9.0"
+  AWS_REGION: "eu-central-1"
+
+permissions:
+  id-token: write   # required for OIDC - lets AWS trust this workflow run directly
+  contents: read
+  pull-requests: write   # lets the plan step comment on the PR
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Install Terragrunt
+        run: |
+          curl -L -o /usr/local/bin/terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+          chmod +x /usr/local/bin/terragrunt
+
+      # NOTE: this assumes an IAM role via GitHub's OIDC provider - no
+      # AWS_ACCESS_KEY_ID/SECRET stored as GitHub secrets at all. You'd set
+      # this role up once in AWS (a role that trusts GitHub's OIDC issuer
+      # for this specific repo) - exactly the "assumed role" pattern from
+      # our IAM conversation, just with GitHub Actions as the caller
+      # instead of an EC2 instance.
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::YOUR_ACCOUNT_ID:role/github-actions-terraform
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Plan VPC
+        working-directory: terragrunt/envs/dev/vpc
+        run: terragrunt plan -no-color
+
+      - name: Plan EKS
+        working-directory: terragrunt/envs/dev/eks
+        run: terragrunt plan -no-color
+
+  apply:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production   # requires manual approval if you configure a protection rule
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Install Terragrunt
+        run: |
+          curl -L -o /usr/local/bin/terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+          chmod +x /usr/local/bin/terragrunt
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::YOUR_ACCOUNT_ID:role/github-actions-terraform
+          aws-region: ${{ env.AWS_REGION }}
+
+      # VPC first, EKS second - matches the dependency order enforced by
+      # Terragrunt's own `dependency` block.
+      - name: Apply VPC
+        working-directory: terragrunt/envs/dev/vpc
+        run: terragrunt apply -auto-approve
+
+      - name: Apply EKS
+        working-directory: terragrunt/envs/dev/eks
+        run: terragrunt apply -auto-approve

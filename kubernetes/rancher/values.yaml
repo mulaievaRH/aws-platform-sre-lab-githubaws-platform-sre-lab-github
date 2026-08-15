@@ -1,0 +1,29 @@
+# Rancher Helm values.
+#
+# IMPORTANT CONTEXT (read this before deploying):
+# Rancher is a cluster MANAGEMENT platform - its real value shows up when you
+# manage several clusters (dev/staging/prod, or clusters across clouds) from
+# one UI, with centralized RBAC, and its own GitOps engine called "Fleet."
+#
+# In THIS lab, we're also using ArgoCD for GitOps. In a real company you'd
+# pick ONE:
+#   - ArgoCD alone: simpler, huge community, the more common default choice,
+#     especially if you only manage 1-2 clusters.
+#   - Rancher (with Fleet): better if you're managing many clusters and want
+#     one pane of glass for both cluster admin AND deployments.
+#
+# Running both in production would be redundant and confusing. They're both
+# here so you can see the shape of Rancher's config and compare - not as a
+# recommended real-world combination.
+
+hostname: rancher.lab.local     # you'd point real DNS here in production
+
+replicas: 1    # 3 in production, for HA
+
+ingress:
+  tls:
+    source: letsEncrypt     # or "secret" if bringing your own cert
+
+# Rancher manages OTHER clusters via "imported" or "provisioned" clusters -
+# this EKS cluster itself would be added as a "downstream cluster" once
+# Rancher is running, via the UI or the Rancher Terraform provider.

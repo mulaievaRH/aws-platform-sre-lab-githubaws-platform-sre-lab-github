@@ -1,0 +1,35 @@
+# Tells ArgoCD to install the kube-prometheus-stack Helm chart (Prometheus +
+# Alertmanager + node-exporter, all bundled) using our custom values file.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: "62.7.0"
+    helm:
+      valueFiles:
+        - $values/kubernetes/monitoring/prometheus/values.yaml
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: "62.7.0"
+      helm:
+        valueFiles:
+          - $values/kubernetes/monitoring/prometheus/values.yaml
+    - repoURL: https://github.com/YOUR-USERNAME/aws-platform-sre-lab.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
