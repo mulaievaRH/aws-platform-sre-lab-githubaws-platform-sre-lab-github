@@ -1,7 +1,7 @@
 # Helm values for installing ArgoCD itself.
 # Install with:
 #   helm repo add argo https://argoproj.github.io/argo-helm
-#   helm install argocd argo/argo-cd -n argocd --create-namespace -f values.yaml
+#   helm install argocd argo/argo-cd -n argocd --create-namespace -f kubernetes/argocd/install/values.yaml argo/argo-cd -n argocd --create-namespace -f values.yaml
 
 server:
   # In a real setup you'd put this behind an ALB with TLS, not expose it

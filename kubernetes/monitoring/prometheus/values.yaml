@@ -50,7 +50,7 @@ additionalPrometheusRulesMap:
               severity: page
             annotations:
               summary: "sample-app error rate above 1% SLO threshold"
-              runbook_url: "https://github.com/YOUR-USERNAME/aws-platform-sre-lab/blob/main/docs/runbook.md"
+              runbook_url: "https://github.com/mulaievaRH/aws-platform-sre-lab-githubaws-platform-sre-lab-github/blob/main/docs/runbook.md"
 
 grafana:
   enabled: true

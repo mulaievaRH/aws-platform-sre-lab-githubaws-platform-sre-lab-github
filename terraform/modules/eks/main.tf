@@ -108,6 +108,12 @@ resource "aws_iam_openid_connect_provider" "eks" {
 
 # --- Example IRSA role: lets the Prometheus pod (specifically) read
 # CloudWatch metrics, WITHOUT any AWS keys anywhere in the cluster ---
+locals {
+  # Compute this separately first - avoids the nested-quotes-inside-an-
+  # interpolated-map-key parsing issue that caused the error above.
+  oidc_issuer = replace(aws_iam_openid_connect_provider.eks.url, "https://", "")
+}
+
 resource "aws_iam_role" "prometheus_irsa" {
   name = "${var.cluster_name}-prometheus-irsa"
 
@@ -121,8 +127,7 @@ resource "aws_iam_role" "prometheus_irsa" {
       Action = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = {
-          "${replace(aws_iam_openid_connect_provider.eks.url, "https://", "")}:sub" =
-            "system:serviceaccount:monitoring:prometheus-server"
+          "${local.oidc_issuer}:sub" = "system:serviceaccount:monitoring:prometheus-server"
         }
       }
     }]
