@@ -21,7 +21,7 @@ spec:
       helm:
         valueFiles:
           - $values/kubernetes/monitoring/prometheus/values.yaml
-    - repoURL: https://github.com/YOUR-USERNAME/aws-platform-sre-lab.git
+    - repoURL: https://github.com/mulaievaRH/aws-platform-sre-lab-githubaws-platform-sre-lab-github.git
       targetRevision: main
       ref: values
   destination:

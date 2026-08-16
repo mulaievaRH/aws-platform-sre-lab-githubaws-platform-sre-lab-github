@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/YOUR-USERNAME/aws-platform-sre-lab.git
+    repoURL: https://github.com/mulaievaRH/aws-platform-sre-lab-githubaws-platform-sre-lab-github.git
     targetRevision: main
     path: kubernetes/sample-app
   destination:
